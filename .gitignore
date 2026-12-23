@@ -13,3 +13,4 @@ ui-preview/
 local-firebase-config.json
 *-credentials.json
 *-service-account.json
+test/native-bin/

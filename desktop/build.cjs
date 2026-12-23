@@ -3,7 +3,7 @@ module.exports = {
   directories: { app: 'app', output: 'releases' },
   npmRebuild: false,
   files: ['**/*', '!node_modules/**', '!ui/android-bridge.js', '!ui/android.css'],
-  mac: { icon: 'app/ui/assets/icon.png', category: 'public.app-category.productivity', identity: null, artifactName: 'Focus-${version}-mac-${arch}.${ext}' },
+  mac: { icon: '.build-cache/focus.icns', category: 'public.app-category.productivity', identity: null, artifactName: 'Focus-${version}-mac-${arch}.${ext}' },
   linux: { executableName: 'stillpoint', target: ['deb'], category: 'Utility', maintainer: 'Focus <focus@localhost>',
     icon: 'app/ui/assets/icon.png', artifactName: 'focus_${version}_${arch}.${ext}' },
   deb: { packageName: 'stillpoint', depends: [

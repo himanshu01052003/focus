@@ -1,0 +1,11 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+const root = new URL('../', import.meta.url);
+const png = await readFile(new URL('app/ui/assets/icon.png', root));
+if (png.readUInt32BE(16) !== 256 || png.readUInt32BE(20) !== 256) throw new Error('Expected the 256-pixel Focus app icon.');
+const header = Buffer.alloc(16);
+header.write('icns', 0, 'ascii');
+header.writeUInt32BE(16 + png.length, 4);
+header.write('ic08', 8, 'ascii');
+header.writeUInt32BE(8 + png.length, 12);
+await mkdir(new URL('.build-cache/', root), { recursive: true });
+await writeFile(new URL('.build-cache/focus.icns', root), Buffer.concat([header, png]));
