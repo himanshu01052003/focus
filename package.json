@@ -1,0 +1,17 @@
+{
+  "name": "focus-build",
+  "version": "1.4.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "migrate": "node scripts/migrate-appwrite.mjs",
+    "build:mac": "umask 022 && electron-builder --config desktop/build.cjs --mac zip --arm64 --x64",
+    "build:linux": "umask 022 && electron-builder --config desktop/build.cjs --linux deb --x64"
+  },
+  "devDependencies": {
+    "electron-builder": "26.8.1",
+    "electron": "45.6.1",
+    "firebase-admin": "13.7.0"
+  },
+  "homepage": "https://github.com/himanshu01052003/focus"
+}

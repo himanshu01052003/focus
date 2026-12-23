@@ -1,0 +1,10 @@
+{
+  "name": "stillpoint-focus",
+  "productName": "Focus",
+  "version": "1.4.0",
+  "description": "Local-first Pomodoro timer and task planner",
+  "author": "Focus",
+  "private": true,
+  "main": "main.cjs",
+  "homepage": "https://github.com/himanshu01052003/focus"
+}

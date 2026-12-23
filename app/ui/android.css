@@ -1,0 +1,51 @@
+.shell{display:block;min-height:100dvh}
+.sidebar{
+  display:flex;position:fixed;inset:auto 0 0;z-index:4;height:66px;flex-direction:row;align-items:center;
+  padding:6px 8px;gap:5px;border:0;border-top:1px solid var(--line);background:var(--surface);overflow:hidden
+}
+.sidebar .brand,.sidebar-projects,.sidebar .local-label,.sidebar .nav-button.compact-nav,.top-compact{display:none}
+.sidebar .nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:3}
+.sidebar .sidebar-bottom{flex:1;margin:0;padding:0}
+.sidebar .nav-button{
+  display:flex;flex-direction:column;justify-content:center;gap:4px;width:100%;min-height:51px;
+  padding:5px 2px;white-space:nowrap;font-size:10.5px;line-height:1.2
+}
+.sidebar .nav-button span:not([data-icon]){display:block}
+.sidebar .nav-button svg{width:19px;height:19px}
+.main{max-width:760px;padding:21px 14px 86px}
+.topbar{gap:9px;margin-bottom:16px}
+h1{font-size:52px}
+.today{font-size:11px;margin-bottom:5px}
+.today .app-logo{width:23px;height:23px;border-radius:6px}
+.top-actions .button,.top-actions .icon-button{min-height:40px}
+.top-actions .button{padding:0 10px;font-size:12px}
+.dashboard{grid-template-columns:minmax(0,1fr);gap:13px}
+.timer-panel{min-height:412px;padding:13px 12px;justify-content:center}
+.modes{margin-right:23px}
+.modes button{padding:9px 10px}
+.timer-settings{right:0;width:32px}
+.dial{width:min(251px,72vw);margin-top:14px}
+.digits{font-size:clamp(60px,18vw,76px)}
+.timer-controls .icon-button{width:45px;height:45px}
+.timer-panel .timer-restart,.queue-date .button,.queue-date .icon-button,.queue-date input{min-height:44px}
+.start{min-width:144px;height:46px}
+.queue{min-height:266px;padding-inline:13px}
+.weekly,.cadence{padding-inline:13px}
+.cadence{grid-row:auto}
+.add-task-inline{min-height:44px}
+.task-check{width:25px;height:25px}
+.task-row .icon-button{width:33px;height:35px}
+.toast{bottom:75px}
+dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:15px}
+dialog.wide{width:min(500px,calc(100vw - 24px))}
+dialog input:not([type=checkbox],[type=radio],[type=range]),dialog select,dialog textarea{font-size:16px}
+.report-toolbar{flex-wrap:nowrap}
+.reports-grid{grid-template-columns:minmax(0,1fr)}
+@media(min-width:630px){.dashboard{grid-template-columns:minmax(0,1.3fr) minmax(220px,1fr)}}
+@media(max-width:355px){
+  .main{padding-inline:9px}
+  h1{font-size:47px}
+  .top-actions{gap:4px}
+  .top-actions .button{padding-inline:7px}
+  .modes button{padding-inline:7px}
+}

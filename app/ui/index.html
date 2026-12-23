@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Focus</title>
+  <link rel="icon" href="assets/icon.png">
+  <script src="android-bridge.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="android.css">
+</head>
+<body>
+  <div class="shell" id="shell">
+    <aside class="sidebar" aria-label="Workspace">
+      <a class="brand" href="#focus" data-action="view" data-id="focus">
+        <img src="assets/icon.png" alt="" width="37" height="37"><span>Focus</span>
+      </a>
+      <nav class="nav" id="nav" aria-label="Main navigation"></nav>
+      <section class="sidebar-projects" id="sidebar-projects" aria-label="Projects"></section>
+      <div class="sidebar-bottom">
+        <button class="nav-button" data-action="settings" aria-label="Settings"><span data-icon="settings"></span><span>Settings</span></button>
+        <button class="nav-button compact-nav" data-action="compact" aria-label="Compact timer"><span data-icon="minimize"></span><span>Compact timer</span></button>
+        <div class="local-label"><i></i><span>Stored on this device</span></div>
+      </div>
+    </aside>
+    <main class="main" id="main">
+      <header class="topbar" id="topbar"></header>
+      <div id="view"></div>
+    </main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

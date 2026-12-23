@@ -1,3 +1,42 @@
 # Focus
 
-Focus is a local-first Pomodoro timer with task planning, recurring tasks, and focus history. The first repository release is in preparation.
+Focus is a local-first Pomodoro timer for Android, Ubuntu, and macOS. It supports daily tasks, date-based planning, paused-round recovery, and focus history. The Android alarm uses the system alarm receiver to play the selected ringtone with the screen locked.
+
+## Firebase
+
+Register a Web app under project `focus-9a1c3`. Enable Email/Password in Firebase Authentication and create the default Cloud Firestore database. Deploy `firestore.rules` and `firestore.indexes.json` before distributing a configured build. The rules give each verified user access to their own change history.
+
+Put the Web app's configuration JSON in `local-firebase-config.json`, then run:
+
+```sh
+node scripts/configure.mjs local-firebase-config.json
+npm ci
+npm test
+```
+
+`projectId` and `apiKey` are client settings. Keep service accounts, signing keys, migration credentials, and exported user data outside the repository. The login implementation uses email and password with email verification and password reset through Firebase Authentication.
+
+## Moving existing accounts and history
+
+1. Have existing users sync the old Focus app with Appwrite before the cutover. Keep the old Android app installed until users have verified their tasks and history in the new app.
+2. Bind the read-only source credential as `FOCUS_APPWRITE_API_KEY` with `users.read` and `rows.read`. Use Google Application Default Credentials for authorized Firebase Auth and Firestore writes on `focus-9a1c3`.
+3. Run `npm run migrate` for a read-only inventory and conflict check. Resolve any account identity conflicts before moving data.
+4. Run `npm run migrate -- --apply` during the cutover before users sync from Firebase. The importer keeps Appwrite user IDs, preserves journal order, and verifies matching rows on retry. Appwrite remains available as the source backup.
+5. Existing users can use **Set or reset password** with their original email. Each user's cloud history appears after signing in and syncing. Data that existed solely in the old Android app must sync from there first.
+
+## Builds
+
+```sh
+npm run build:linux
+npm run build:mac
+```
+
+The macOS build produces Apple Silicon and Intel ZIPs. Distribution to other users requires Apple Developer signing, notarization, and verification on macOS. Linux and macOS use the same local-first Focus UI.
+
+Android is rebuilt from the owner-supplied Focus 1.2.0 APK. Configure `FOCUS_ANDROID_TOOLS` to a tooling directory with `apktool.jar` (2.11.1), `android-16` (Android build tools 36.0.0), and `platform/android-36/android.jar`.
+
+```sh
+bash android/alarm/build.sh /path/to/focus-android-1.2.0.apk preview
+```
+
+The side-by-side package uses `io.focusroom.firebase`. Set `FOCUS_ANDROID_FIREBASE_SIGNING_DIR` to a private directory for that package's keystore. An in-place upgrade to `io.focusroom.app` requires the original release keystore. For an `upgrade` build, set `FOCUS_SIGNING_KEYSTORE`, `FOCUS_SIGNING_PASSWORD_FILE` and, if needed, `FOCUS_SIGNING_ALIAS`. The build checks that the new APK certificate matches the old one before delivering it.

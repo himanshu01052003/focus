@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/changes/{change} {
+      function ownsProfile() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+      }
+      allow get, list: if ownsProfile();
+      allow create: if ownsProfile() && change.matches('^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$')
+        && request.resource.data.keys().hasOnly(['payload', 'recordedAt'])
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 900000
+        && request.resource.data.recordedAt == request.time;
+    }
+  }
+}

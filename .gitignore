@@ -1,0 +1,15 @@
+node_modules/
+releases/
+.build-cache/
+android/alarm/build-*/
+ui-preview/
+*.p12
+*.jks
+*.keystore
+*.pass
+*.enc
+.env
+.env.*
+local-firebase-config.json
+*-credentials.json
+*-service-account.json
