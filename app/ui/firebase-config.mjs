@@ -1,2 +1,1 @@
-// The Firebase Web API key is bundled by scripts/configure.mjs for release builds.
-export const firebaseConfig = Object.freeze({ projectId: 'focus-9a1c3', apiKey: '' });
+export const firebaseConfig = Object.freeze({"projectId":"focus-9a1c3","apiKey":"AIzaSyAZHMiN8Y-9AhHY2Evc5e14-DHi4kAmN7I"});

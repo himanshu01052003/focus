@@ -1287,7 +1287,7 @@ document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML 
 if (!native && location.protocol.startsWith('http')) {
   const download = document.createElement('a');
   download.className = 'nav-button';
-  download.href = '/downloads/focus_1.4.0_amd64.deb';
+  download.href = '/downloads/focus_1.4.1_amd64.deb';
   download.setAttribute('aria-label', 'Download for Linux');
   download.title = 'Download for Linux';
   download.innerHTML = icon('download') + '<span>Download for Linux</span>';
