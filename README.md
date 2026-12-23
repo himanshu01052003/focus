@@ -41,3 +41,15 @@ bash android/alarm/build.sh /path/to/focus-android-1.2.0.apk preview
 ```
 
 The side-by-side package uses `io.focusroom.firebase`. Set `FOCUS_ANDROID_FIREBASE_SIGNING_DIR` to a private directory for that package's keystore. An in-place upgrade to `io.focusroom.app` requires the original release keystore. For an `upgrade` build, set `FOCUS_SIGNING_KEYSTORE`, `FOCUS_SIGNING_PASSWORD_FILE` and, if needed, `FOCUS_SIGNING_ALIAS`. The build checks that the new APK certificate matches the old one before delivering it.
+
+## License
+
+Focus source code is available under the [MIT License](LICENSE). Bundled third-party components and fonts retain their own licenses.
+
+## Release signatures
+
+The v1.0.0 Windows and macOS downloads are unsigned. The Android APK is signed for the Firebase edition.
+
+## Privacy
+
+Use **Continue offline** to keep focus tasks and history local. Signing in sends account information to [Firebase Authentication](https://firebase.google.com/support/privacy) and syncs your Focus changes to Cloud Firestore under your account. Optional Todoist and webhook integrations send information only after you configure them. Todoist handles task imports and completion updates under its [privacy policy](https://www.todoist.com/privacy). A webhook receives focus event details, such as task names and session times, at the URL you supply. You can disconnect those integrations in Settings.
