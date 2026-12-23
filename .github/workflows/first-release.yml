@@ -1,0 +1,143 @@
+name: Publish Focus first release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/first-release.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: focus-first-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - platform: ubuntu
+            command: build:linux
+            files: releases/focus_1.5.0_amd64.deb
+          - platform: windows
+            command: build:windows
+            files: releases/Focus-1.5.0-Windows-x64.zip
+          - platform: macos
+            command: build:mac
+            files: releases/Focus-1.5.0-mac-*.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+      - run: npm run ${{ matrix.command }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-${{ matrix.platform }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: focus-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify bundles and publish the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOCUS_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.0.0
+          release_id=494850343
+          endpoint="repos/$FOCUS_REPO/releases/$release_id"
+          android_blob=08a2f90bc11dfda513c2638ec7f13f409c7a1957
+          android_sha=aa6db7375ed460b3b62c4355de468272117cd93f2e368da474f686fa791e0e66
+          snapshot=$(gh api "$endpoint")
+          jq -e --arg tag "$tag" '.tag_name == $tag and .draft == true' <<< "$snapshot" > /dev/null
+
+          cd release-assets
+          apk=focus-android-1.5.0-firebase.apk
+          deb=focus_1.5.0_amd64.deb
+          windows=Focus-1.5.0-Windows-x64.zip
+          mac_arm=Focus-1.5.0-mac-arm64.zip
+          mac_intel=Focus-1.5.0-mac-x64.zip
+          bundles=("$apk" "$deb" "$windows" "$mac_arm" "$mac_intel")
+
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$FOCUS_REPO/git/blobs/$android_blob" > "$apk"
+          printf '%s  %s\n' "$android_sha" "$apk" | sha256sum --check
+          test "$(dpkg-deb -f "$deb" Version)" = 1.5.0
+          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+          for archive in "$windows" "$mac_arm" "$mac_intel"; do
+            unzip -tq "$archive"
+          done
+
+          for bundle in "${bundles[@]}"; do
+            if jq -e --arg name "$bundle" '.assets | any(.name == $name)' <<< "$snapshot" > /dev/null; then
+              digest=$(sha256sum "$bundle" | cut -d ' ' -f 1)
+              existing=$(jq -r --arg name "$bundle" '.assets[] | select(.name == $name) | .digest' <<< "$snapshot")
+              if [ "$existing" = "sha256:$digest" ]; then
+                continue
+              fi
+              gh release upload "$tag" "$bundle" --repo "$FOCUS_REPO" --clobber
+            else
+              gh release upload "$tag" "$bundle" --repo "$FOCUS_REPO"
+            fi
+          done
+
+          snapshot=$(gh api "$endpoint")
+          for bundle in "${bundles[@]}"; do
+            digest=$(sha256sum "$bundle" | cut -d ' ' -f 1)
+            jq -e --arg name "$bundle" --arg digest "sha256:$digest" \
+              '.assets | any(.name == $name and .state == "uploaded" and .digest == $digest)' \
+              <<< "$snapshot" > /dev/null
+          done
+
+          old_bundles=(focus_1.4.0_amd64.deb Focus-1.4.0-mac-arm64.zip Focus-1.4.0-mac-x64.zip)
+          for bundle in "${old_bundles[@]}"; do
+            if jq -e --arg name "$bundle" '.assets | any(.name == $name)' <<< "$snapshot" > /dev/null; then
+              gh release delete-asset "$tag" "$bundle" --repo "$FOCUS_REPO" --yes
+            fi
+          done
+          gh api "$endpoint" | jq -e '.draft and (.assets | length == 5)' > /dev/null
+
+          cat > ../release-notes.md <<'NOTES'
+          First public release of Focus. The installers report app version 1.5.0. This release uses the repository’s original v1.0.0 draft tag.
+
+          ## Downloads
+
+          | Platform | Bundle |
+          | --- | --- |
+          | Android | `focus-android-1.5.0-firebase.apk` |
+          | Ubuntu x64 | `focus_1.5.0_amd64.deb` |
+          | Windows x64 | `Focus-1.5.0-Windows-x64.zip` |
+          | Mac with Apple silicon | `Focus-1.5.0-mac-arm64.zip` |
+          | Mac with Intel processor | `Focus-1.5.0-mac-x64.zip` |
+
+          Focus includes a Pomodoro timer, scheduled and repeating tasks, paused-round recovery, and focus history. Firebase email sign-in and sync are available across platforms. Signed-out users can choose **Continue offline**.
+
+          The Android APK updates the Firebase edition of Focus and preserves its local data. Keep the original Appwrite edition installed until you verify that your tasks and history are available in the Firebase edition. Existing migrated accounts can use **Set or reset password** with their original email.
+
+          On Ubuntu, run `sudo apt install ./focus_1.5.0_amd64.deb` from the download folder. On Windows, extract the full ZIP and run `Focus.exe`. The Windows and macOS bundles are unsigned, and the macOS builds are unnotarized.
+
+          The shared sign-in flow and the Ubuntu app were tested. A live Firebase check verified email sign-in, token refresh, and task sync between two clients. Windows and macOS bundles were validated as archives.
+          NOTES
+          gh release edit "$tag" --repo "$FOCUS_REPO" --target "$GITHUB_SHA" \
+            --title 'Focus v1.0.0 — First public release' --notes-file ../release-notes.md --draft=false --latest
+          gh api "$endpoint" | jq -e '(.draft == false) and (.assets | length == 5)' > /dev/null

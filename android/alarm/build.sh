@@ -41,12 +41,12 @@ if [[ "$mode" == preview ]]; then
     keytool -genkeypair -alias "$alias" -keyalg RSA -keysize 3072 -sigalg SHA256withRSA -validity 10000 \
       -dname 'CN=Focus, O=Focus' -storetype PKCS12 -keystore "$keystore" -storepass:file "$password" -noprompt
   fi
-  release="$output/focus-android-1.4.1-firebase.apk"
+  release="$output/focus-android-1.5.0-firebase.apk"
 else
   keystore=${FOCUS_SIGNING_KEYSTORE:?Set to the original Focus Android keystore}
   password=${FOCUS_SIGNING_PASSWORD_FILE:?Set to a private file containing the keystore password}
   alias=${FOCUS_SIGNING_ALIAS:-focus}
-  release="$output/focus-android-1.4.1.apk"
+  release="$output/focus-android-1.5.0.apk"
 fi
 "$sdk/apksigner" sign --ks "$keystore" --ks-key-alias "$alias" --ks-pass "file:$password" --out "$stage/signed.apk" "$stage/aligned.apk"
 "$sdk/apksigner" verify --verbose "$stage/signed.apk"

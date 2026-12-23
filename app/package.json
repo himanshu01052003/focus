@@ -1,7 +1,7 @@
 {
   "name": "stillpoint-focus",
   "productName": "Focus",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Local-first Pomodoro timer and task planner",
   "author": "Focus",
   "private": true,

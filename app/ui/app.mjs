@@ -23,6 +23,9 @@ let state = load({ getItem: () => localStorage.getItem(profileKey) });
 let cloudModel = createCloudModel(state);
 const $ = (selector, root = document) => root.querySelector(selector);
 const dialog = $('#dialog');
+const welcome = $('#welcome');
+const shell = $('#shell');
+let cloudAccessPending = false;
 let view = 'focus';
 let period = 'week';
 let anchor = new Date();
@@ -117,6 +120,10 @@ function updateNativeAlarm() {
 }
 
 function toast(message) {
+  if (!welcome.hidden) {
+    $('#welcome-feedback').textContent = message;
+    return;
+  }
   const element = dialog.open ? $('.modal-feedback', dialog) : $('#toast');
   document.querySelectorAll('#toast.visible, .modal-feedback.visible').forEach(item => item.classList.remove('visible'));
   element.textContent = message;
@@ -376,6 +383,7 @@ function templateView() {
 function render() {
   lastToday = todayKey();
   theme();
+  if (!welcome.hidden) return;
   document.body.classList.toggle('compact', compact);
   renderHeader();
   sidebar();
@@ -523,6 +531,7 @@ function completeTimer(end) {
 }
 
 function tick() {
+  if (!welcome.hidden) return;
   const timer = state.timer;
   if (timer.deadline && timer.deadline <= Date.now()) {
     completeTimer(timer.deadline);
@@ -699,6 +708,48 @@ function exportDialog() {
 
 const cloudDialogOpen = () => dialog.open && settingsTab === 'cloud' && Boolean($('#cloud-settings', dialog));
 
+function cloudAccessForm(startup = false) {
+  if (cloudAccount) {
+    return '<p class="modal-note">Open the verification link sent to <strong>' + escape(cloudAccount.email) +
+      '</strong>, then return to Focus.</p><div class="connect-actions cloud-actions">' +
+      button('cloud-confirm-email', 'I verified my email', 'check', 'primary') +
+      button('cloud-resend', 'Resend email') + button('cloud-sign-out', 'Sign out') + '</div>';
+  }
+  const fields = labeled('Email address', input('email', '', 'type="email" required autocomplete="username" maxlength="254"')) +
+    labeled('Password', input('password', '', 'type="password" autocomplete="current-password" maxlength="4096"'));
+  const alternatives = button('cloud-register', 'Create account') + button('cloud-reset', 'Set or reset password');
+  if (!startup) return form('firebase-login-form', fields, 'Sign in', alternatives);
+  return '<form id="firebase-login-form">' + fields +
+    '<button class="button primary welcome-submit" type="submit">Sign in</button>' +
+    '<div class="welcome-actions">' + alternatives + '</div>' +
+    button('cloud-local', 'Continue offline', '', 'text-button welcome-offline') + '</form>';
+}
+
+function showWelcome() {
+  if (dialog.open) dialog.close();
+  shell.hidden = true;
+  welcome.hidden = false;
+  $('#welcome-title').textContent = cloudAccount ? 'Verify your email' : 'Sign in to Focus';
+  $('#welcome-access').innerHTML = cloudAccessForm(true);
+  $('#welcome-feedback').textContent = '';
+  $('#welcome-title').focus();
+  theme();
+}
+
+function openWorkspace() {
+  if (welcome.hidden) return;
+  welcome.hidden = true;
+  $('#welcome-access').replaceChildren();
+  $('#welcome-feedback').textContent = '';
+  shell.hidden = false;
+  render();
+  tick();
+  updateNativeAlarm();
+  if (state.timer.mode === 'focus' && state.timer.deadline) startAmbient(state.settings.ambient, state.settings.ambientVolume);
+  void deliverEvents();
+  void syncPending();
+}
+
 function cloudSettings() {
   let content;
   if (!firebase) {
@@ -709,15 +760,8 @@ function cloudSettings() {
       '<div class="connect-actions cloud-actions">' + button('cloud-sync', 'Sync now', 'reset') +
       button('cloud-sign-out', 'Sign out') + '</div></div>' +
       (cloudPersistent ? '' : '<p class="modal-note">Focus couldn’t save this sign-in. Sign in again after restarting the app.</p>');
-  } else if (cloudAccount) {
-    content = '<p class="modal-note">Verify ' + escape(cloudAccount.email) + ' before syncing your Focus data.</p>' +
-      '<div class="connect-actions cloud-actions">' + button('cloud-confirm-email', 'I verified my email', 'check', 'primary') +
-      button('cloud-resend', 'Send verification email') + button('cloud-sign-out', 'Sign out') + '</div>';
   } else {
-    content = form('firebase-login-form',
-      labeled('Email address', input('email', '', 'type="email" required autocomplete="username" maxlength="254"')) +
-      labeled('Password', input('password', '', 'type="password" autocomplete="current-password" maxlength="4096"')), 
-      'Sign in', button('cloud-register', 'Create account', '', 'secondary push') + button('cloud-reset', 'Set or reset password'));
+    content = cloudAccessForm();
   }
   return '<section id="cloud-settings" aria-label="Cloud sync">' + content + '</section>';
 }
@@ -753,6 +797,7 @@ function useProfile(key) {
 async function connectCloud(status) {
   cloudPersistent = status.persistent;
   cloudAccount = status.account;
+  cloudError = '';
   if (cloudAccount?.verified) {
     const owner = cloudAccount.id;
     const key = 'focus-profile:' + owner;
@@ -774,9 +819,27 @@ async function connectCloud(status) {
     }
     persist({ capture: false });
     planCloudSync(0);
+    openWorkspace();
+  } else if (!welcome.hidden) {
+    showWelcome();
   }
-  cloudError = '';
   if (cloudDialogOpen()) settingsDialog('cloud');
+}
+
+async function returnToSignIn(status) {
+  cloudAccount = status.account;
+  cloudPersistent = status.persistent;
+  clearTimeout(cloudWake);
+  showWelcome();
+  useProfile('focus-guest');
+  if (compact) await compactWindow();
+}
+
+async function withCloudAccess(action) {
+  if (cloudAccessPending) return;
+  cloudAccessPending = true;
+  try { await action(); }
+  finally { cloudAccessPending = false; }
 }
 
 function planCloudSync(delay) {
@@ -824,13 +887,12 @@ async function runCloudSync() {
     cloudError = error.message;
     const status = await firebase.status().catch(() => null);
     if (status && !status.account && cloudAccount === account) {
-      cloudAccount = null;
-      await connectCloud(status);
+      await returnToSignIn(status);
       toast('Sign in again to resume cloud sync.');
     }
   } finally {
     cloudSyncing = false;
-    if (renderedChange) {
+    if (renderedChange && cloudAccount === account) {
       if (!state.timer.started && state.timer.total !== state.settings[state.timer.mode] * 60_000) {
         state.timer = newTimer(state.timer.mode, state.settings);
         persist({ capture: false });
@@ -838,6 +900,7 @@ async function runCloudSync() {
       render();
     }
     updateCloudStatus();
+    if (cloudAccount !== account) planCloudSync(0);
   }
 }
 
@@ -988,30 +1051,32 @@ const actions = {
   view: changeView,
   settings: () => settingsDialog('timer'),
   'setting-tab': id => settingsDialog(id),
-  'cloud-register': async () => {
+  'cloud-register': () => withCloudAccess(async () => {
     const form = $('#firebase-login-form');
     if (!form.reportValidity()) return;
     const data = new FormData(form);
     const password = String(data.get('password') || '');
     if (password.length < 6) throw new Error('Enter a password with at least six characters.');
     await connectCloud(await firebase.signIn(clean(data, 'email'), password, true));
-  },
-  'cloud-reset': async () => {
+  }),
+  'cloud-reset': () => withCloudAccess(async () => {
     const email = $('#firebase-login-form input[name=email]');
     if (!email.reportValidity()) return;
     await firebase.resetPassword(email.value.trim());
     toast('If that account exists, Firebase will email a link to set a password.');
-  },
-  'cloud-confirm-email': async () => connectCloud(await firebase.reloadAccount()),
-  'cloud-resend': async () => { await firebase.verifyEmail(); toast('Verification email sent.'); },
+  }),
+  'cloud-confirm-email': () => withCloudAccess(async () => connectCloud(await firebase.reloadAccount())),
+  'cloud-resend': () => withCloudAccess(async () => { await firebase.verifyEmail(); toast('Verification email sent.'); }),
   'cloud-sync': () => runCloudSync(),
-  'cloud-sign-out': async () => {
-    const status = await firebase.signOut();
-    cloudAccount = null;
-    clearTimeout(cloudWake);
-    useProfile('focus-guest');
-    await connectCloud(status);
+  'cloud-sign-out': () => withCloudAccess(async () => {
+    await returnToSignIn(await firebase.signOut());
     toast('Signed out. Your Focus profile is saved on this device.');
+  }),
+  'cloud-local': () => {
+    if (cloudAccessPending || cloudAccount) return;
+    if (profileKey.startsWith('focus-profile:') || (profileKey === legacyKey &&
+        (state.sync?.owner || localStorage.getItem('focus-legacy-owner')))) useProfile('focus-guest');
+    openWorkspace();
   },
   'dialog-close': () => dialog.close(),
   'task-date-back': () => moveTaskDate(-1),
@@ -1243,7 +1308,7 @@ async function submit(formElement) {
     case 'firebase-login-form': {
       const password = String(data.get('password') || '');
       if (!password) throw new Error('Enter your password.');
-      await connectCloud(await firebase.signIn(clean(data, 'email'), password));
+      await withCloudAccess(async () => connectCloud(await firebase.signIn(clean(data, 'email'), password)));
       break;
     }
     case 'import-form': {
@@ -1287,7 +1352,7 @@ document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML 
 if (!native && location.protocol.startsWith('http')) {
   const download = document.createElement('a');
   download.className = 'nav-button';
-  download.href = '/downloads/focus_1.4.1_amd64.deb';
+  download.href = '/downloads/focus_1.5.0_amd64.deb';
   download.setAttribute('aria-label', 'Download for Linux');
   download.title = 'Download for Linux';
   download.innerHTML = icon('download') + '<span>Download for Linux</span>';
@@ -1306,7 +1371,7 @@ document.addEventListener('click', event => {
   }
 });
 document.addEventListener('submit', event => {
-  if (!dialog.contains(event.target)) return;
+  if (!dialog.contains(event.target) && !welcome.contains(event.target)) return;
   event.preventDefault();
   const submitter = event.submitter;
   if (submitter) submitter.disabled = true;
@@ -1330,7 +1395,7 @@ document.addEventListener('input', event => {
   for (const row of $('#import-choices').children) row.hidden = !row.dataset.search.includes(term);
 });
 document.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.altKey || event.metaKey || event.repeat || dialog.open ||
+  if (event.ctrlKey || event.altKey || event.metaKey || event.repeat || dialog.open || !welcome.hidden ||
       event.target.closest('input, select, textarea, [contenteditable]')) return;
   const key = event.key.toLowerCase();
   if (key === ' ' && !event.target.closest('button, a')) { event.preventDefault(); actions.toggle(); }
@@ -1342,10 +1407,16 @@ document.addEventListener('keydown', event => {
   if (key === 's') settingsDialog('timer');
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
-render();
+if (firebase) {
+  theme();
+  firebase.status().then(connectCloud).catch(error => {
+    showWelcome();
+    toast(error.message);
+  });
+} else openWorkspace();
 if (mobile) {
-  updateNativeAlarm();
   window.addEventListener('focus-android-resume', () => {
+    if (!welcome.hidden) return;
     tick();
     lastNativeAlarm = '';
     updateNativeAlarm();
@@ -1353,22 +1424,20 @@ if (mobile) {
   });
   window.addEventListener('focus-android-back', () => {
     if (dialog.open) dialog.close();
-    else if (view !== 'focus') changeView('focus');
+    else if (welcome.hidden && view !== 'focus') changeView('focus');
     else void native.background();
   });
 }
 if (native) {
   native.credentials().then(value => {
     credentials = value;
+    if (!welcome.hidden) return;
     tick();
-    if (state.timer.mode === 'focus' && state.timer.deadline) startAmbient(state.settings.ambient, state.settings.ambientVolume);
     void deliverEvents();
     void syncPending();
   }).catch(error => { toast(error.message); tick(); });
-  if (firebase) firebase.status().then(connectCloud)
-    .catch(error => { cloudError = error.message; updateCloudStatus(); });
-} else tick();
+}
 setInterval(tick, 250);
-setInterval(() => { void deliverEvents(); void syncPending(); }, 45_000);
+setInterval(() => { if (welcome.hidden) { void deliverEvents(); void syncPending(); } }, 45_000);
 setInterval(() => { if (cloudAccount) void runCloudSync(); }, 45_000);
 window.addEventListener('online', () => planCloudSync(250));

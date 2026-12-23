@@ -1,6 +1,6 @@
 # Focus
 
-Focus is a local-first Pomodoro timer for Android, Ubuntu, and macOS. It supports daily tasks, date-based planning, paused-round recovery, and focus history. The Android alarm uses the system alarm receiver to play the selected ringtone with the screen locked.
+Focus is a local-first Pomodoro timer for Android, Ubuntu, Windows, and macOS. It supports daily tasks, date-based planning, paused-round recovery, and focus history. The Android alarm uses the system alarm receiver to play the selected ringtone with the screen locked.
 
 ## Firebase
 
@@ -28,10 +28,11 @@ npm test
 
 ```sh
 npm run build:linux
+npm run build:windows
 npm run build:mac
 ```
 
-The macOS build produces Apple Silicon and Intel ZIPs. Distribution to other users requires Apple Developer signing, notarization, and verification on macOS. Linux and macOS use the same local-first Focus UI.
+The Windows build produces an x64 ZIP. Extract it and run `Focus.exe`. The macOS build produces Apple silicon and Intel ZIPs. Apple Developer signing and notarization are needed for standard Gatekeeper distribution.
 
 Android is rebuilt from the owner-supplied Focus 1.2.0 APK. Configure `FOCUS_ANDROID_TOOLS` to a tooling directory with `apktool.jar` (2.11.1), `android-16` (Android build tools 36.0.0), and `platform/android-36/android.jar`.
 

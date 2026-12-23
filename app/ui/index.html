@@ -11,7 +11,15 @@
   <link rel="stylesheet" href="android.css">
 </head>
 <body>
-  <div class="shell" id="shell">
+  <main class="welcome" id="welcome" aria-labelledby="welcome-title">
+    <section class="panel welcome-card">
+      <img class="welcome-icon" src="assets/icon.png" alt="Focus" width="64" height="64">
+      <h1 id="welcome-title" tabindex="-1">Opening Focus</h1>
+      <div id="welcome-access"></div>
+      <p id="welcome-feedback" class="welcome-feedback" role="status"></p>
+    </section>
+  </main>
+  <div class="shell" id="shell" hidden>
     <aside class="sidebar" aria-label="Workspace">
       <a class="brand" href="#focus" data-action="view" data-id="focus">
         <img src="assets/icon.png" alt="" width="37" height="37"><span>Focus</span>
