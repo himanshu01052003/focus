@@ -12,6 +12,20 @@ Focus is a local-first Pomodoro timer and task planner for Android, Ubuntu, Wind
 - **See more than a countdown.** Review focus history by date or project, export CSV reports, and save reusable task templates.
 - **Hear the Android alarm with the screen locked.** The Android app uses a system alarm receiver. Alarm and notification settings can affect delivery.
 
+## Features
+
+| Area | What you can do |
+| --- | --- |
+| **Pomodoro timer** | Set focus, short-break, and long-break lengths, choose how many rounds come before a long break, and turn on automatic transitions and reminders. |
+| **Interrupted rounds** | Resume from the time remaining, or start a new round and record the elapsed focus time separately in your reports. |
+| **Task planning** | Schedule tasks by date, repeat them daily, add notes, group them by project, estimate focus rounds, and see the estimated finish time for the queue. |
+| **Reusable templates** | Save tasks from a queue as a template and add them to another day. |
+| **Reports and export** | Browse daily, weekly, monthly, and yearly reports. Filter by project, view completed rounds and extra time, and export session history as CSV. |
+| **Sounds and notifications** | Choose an alarm and adjust its volume and repeat count. Use ticking, white noise, or brown noise while focusing. Android uses a native alarm receiver for alerts when the screen is locked, subject to device permissions. |
+| **Appearance and desktop controls** | Choose a light, dark, or system theme, set colors for each timer mode, switch between 12- and 24-hour clocks, and use a compact desktop timer and keyboard shortcuts. |
+| **Offline use and optional sync** | Use Focus on one device without an account, or sign in with a verified email to sync tasks, projects, templates, and focus history through Firebase. |
+| **Desktop integrations** | Import Todoist tasks and send completion changes back to Todoist. Optionally send timer events to an HTTPS webhook you configure. |
+
 ## Install Focus
 
 The first GitHub release is tagged **v1.0.0**. Its downloads report app version **1.5.0**. Each platform guide shows the exact file to download and the Focus screen you should see after launch.
