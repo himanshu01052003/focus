@@ -1,6 +1,7 @@
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { readRecord } from '../app/ui/cloud-model.mjs';
 
@@ -106,7 +107,8 @@ async function main() {
   for (const user of users.values()) {
     if (accounts.has('uid:' + user.$id)) continue;
     await auth.createUser({ uid: user.$id, email: user.email, emailVerified: user.emailVerification === true,
-      disabled: user.status === false, ...(user.name ? { displayName: user.name } : {}) });
+      disabled: user.status === false, password: randomBytes(32).toString('base64url') + 'aA1!',
+      ...(user.name ? { displayName: user.name } : {}) });
   }
   let written = 0;
   const importedAt = Timestamp.fromMillis(0);
