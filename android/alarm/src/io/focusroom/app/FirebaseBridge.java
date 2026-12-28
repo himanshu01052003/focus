@@ -24,6 +24,9 @@ final class FirebaseBridge {
             }
             case "firebase.clear": vault.clear(SESSION); return true;
             case "firebase.fetch": return fetch(args.getJSONObject(0));
+            case "firebase.google.open": return GoogleSignIn.open(context, args.getJSONObject(0));
+            case "firebase.google.take": return GoogleSignIn.take(args.getString(0));
+            case "firebase.google.cancel": return GoogleSignIn.cancel(args.getString(0));
             default: throw new IllegalArgumentException("Unknown Firebase operation.");
         }
     }
@@ -36,7 +39,7 @@ final class FirebaseBridge {
         if (!"https".equals(url.getScheme()) || url.getPort() != -1 || url.getUserInfo() != null ||
                 url.getFragment() != null || host == null || path == null) throw new IllegalArgumentException("Invalid Firebase endpoint.");
         boolean auth = host.equals("identitytoolkit.googleapis.com") && method.equals("POST") &&
-            path.matches("/v1/accounts:(signInWithPassword|signUp|lookup|sendOobCode)");
+            path.matches("/v1/accounts:(signInWithPassword|signInWithIdp|signUp|lookup|sendOobCode)");
         boolean refresh = host.equals("securetoken.googleapis.com") && method.equals("POST") && path.equals("/v1/token");
         String userPath = DATABASE + "/users/";
         boolean firestore = host.equals("firestore.googleapis.com") && url.getRawQuery() == null &&

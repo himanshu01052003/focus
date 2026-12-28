@@ -35,7 +35,7 @@ export function load(storage) {
     projects: Array.isArray(saved.projects) ? saved.projects : [],
     templates: Array.isArray(saved.templates) ? saved.templates : [],
     history: Array.isArray(saved.history) ? saved.history : [],
-    active: saved.active || '', round: saved.round || 0,
+    active: saved.active || '', round: saved.round || 0, roundCheckpoint: saved.roundCheckpoint || null,
     webOutbox: Array.isArray(saved.webOutbox) ? saved.webOutbox : [],
     sync: saved.sync?.owner ? saved.sync : null
   };

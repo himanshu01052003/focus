@@ -35,7 +35,12 @@
       write: value => call('firebase.write', value),
       clear: () => call('firebase.clear')
     }),
-    firebaseFetch: request => call('firebase.fetch', request)
+    firebaseFetch: request => call('firebase.fetch', request),
+    googleSignIn: Object.freeze({
+      open: config => call('firebase.google.open', config),
+      take: key => call('firebase.google.take', key),
+      cancel: key => call('firebase.google.cancel', key)
+    })
   });
   document.documentElement.dataset.platform = 'android';
 })();

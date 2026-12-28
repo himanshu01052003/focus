@@ -12,7 +12,17 @@ npm ci
 npm test
 ```
 
-`projectId` and `apiKey` are client settings. Keep service accounts, signing keys, migration credentials, and exported user data outside the repository. The login implementation uses email and password with email verification and password reset through Firebase Authentication.
+`projectId` and `apiKey` are client settings. Keep service accounts, signing keys, migration credentials, and exported user data outside the repository. Focus supports Firebase email and password with verification and password reset, and Google sign-in.
+
+### Google sign-in
+
+Enable **Google** under **Authentication → Sign-in method** and choose a project support email. Add **localhost** under **Authentication → Settings → Authorized domains**. Focus opens a short-lived page on the same device in the system browser and uses your project's default Firebase Auth domain for the Google popup. The app does not need a client secret or a deployed website.
+
+Use **Continue with Google** to sign in or create an account. To keep an existing Focus profile, sign in with its original email first and choose **Settings → Cloud sync → Link Google account**.
+
+### Account email templates
+
+In **Authentication → Templates**, open **Email address verification** or **Password reset**, then select the pencil to edit. Firebase lets you customize the sender name, reply-to, and subject. The built-in password reset template also supports custom message text. Firebase controls the built-in verification message body. Keep `%LINK%` in the password reset message. To send fully custom verification messages, generate the Firebase action links from a trusted backend and send them through your own mail provider. [Firebase email template help](https://support.google.com/firebase/answer/7000714) · [Admin SDK email action links](https://firebase.google.com/docs/auth/admin/email-action-links)
 
 ## Moving existing accounts and history
 

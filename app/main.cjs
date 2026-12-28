@@ -13,6 +13,8 @@ const pageURL = pathToFileURL(page).href;
 const firebaseFile = () => join(app.getPath('userData'), 'firebase-session.enc');
 const filePrefix = Buffer.from('focus-private-session-v1\n');
 const { firebaseFetch } = require('./firebase-fetch.cjs');
+const { createGoogleSignIn } = require('./google-signin.cjs');
+const google = createGoogleSignIn(url => shell.openExternal(url));
 const notifications = new Set();
 let window;
 let normalBounds;
@@ -58,6 +60,9 @@ handle('firebase.write', async value => {
 });
 handle('firebase.clear', async () => { await rm(firebaseFile(), { force: true }); return true; });
 handle('firebase.fetch', firebaseFetch);
+handle('firebase.google.open', google.open);
+handle('firebase.google.take', google.take);
+handle('firebase.google.cancel', google.cancel);
 
 const integrationFile = () => join(app.getPath('userData'), 'integrations.enc');
 const connections = credentials({

@@ -103,5 +103,5 @@ if preview:
 tree.write(manifest, encoding='utf-8', xml_declaration=True)
 yml = root / 'apktool.yml'
 config = replace_once(yml.read_text(), '  versionCode: 3\n  versionName: 1.2.0',
-    '  versionCode: 7\n  versionName: 1.5.0')
+    '  versionCode: 8\n  versionName: 1.6.0')
 yml.write_text(config + ''.join('\n- assets/alarm/' + name + '.wav' for name in ['bell', 'bird', 'digital', 'kitchen', 'wood']) + '\n')

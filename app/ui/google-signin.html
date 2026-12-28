@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com; style-src 'unsafe-inline'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<title>Sign in to Focus</title>
+<style>
+  body { display:grid; place-items:center; min-height:100vh; margin:0; padding:1rem; box-sizing:border-box; background:#f8f6fc; color:#251836; font:1rem/1.5 system-ui,sans-serif; }
+  main { max-width:26rem; background:white; border:1px solid #e8dff2; border-radius:1rem; padding:2rem; }
+  h1 { margin:0 0 0.75rem; line-height:1.2; }
+  button { margin:0.5rem 0.4rem 0 0; border:1px solid #e8dff2; border-radius:0.6rem; padding:0.65rem 0.9rem; background:white; color:inherit; font:inherit; cursor:pointer; }
+  button#choose { background:#59349b; color:white; }
+  button:disabled { opacity:0.6; cursor:default; }
+</style>
+<main>
+  <h1>Sign in to Focus</h1>
+  <p id="status" role="status">Choose a Google account to continue to Focus.</p>
+  <button id="choose" type="button" disabled>Continue with Google</button>
+  <button id="cancel" type="button">Cancel</button>
+</main>
+<script type="module" src="google-signin.mjs"></script>
+</html>
