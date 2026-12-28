@@ -6,6 +6,7 @@ import {
 } from './model.mjs';
 import { unlockSound, playAlarm, startAmbient, stopAmbient } from './sound.mjs';
 import { createCloudModel } from './cloud-model.mjs';
+import { logExtraFocus, restoreSharedRound, updateRoundCheckpoint } from './round-sync.mjs';
 import { createFirebaseCloud } from './firebase-cloud.mjs';
 import { firebaseConfig } from './firebase-config.mjs';
 
@@ -18,6 +19,9 @@ const firebase = native?.firebaseVault && native?.firebaseFetch ? createFirebase
   }) : null;
 const legacyKey = 'stillpoint-v1';
 const activeProfileKey = 'focus-active-profile';
+const deviceKey = 'focus-device-id';
+const deviceId = localStorage.getItem(deviceKey) || uid();
+localStorage.setItem(deviceKey, deviceId);
 let profileKey = localStorage.getItem(activeProfileKey) || legacyKey;
 let state = load({ getItem: () => localStorage.getItem(profileKey) });
 let cloudModel = createCloudModel(state);
@@ -26,6 +30,7 @@ const dialog = $('#dialog');
 const welcome = $('#welcome');
 const shell = $('#shell');
 let cloudAccessPending = false;
+let googleAttempt;
 let view = 'focus';
 let period = 'week';
 let anchor = new Date();
@@ -434,6 +439,7 @@ async function deliverEvents() {
 function startTimer(now = Date.now(), paint = true) {
   const timer = state.timer;
   if (timer.deadline) return;
+  const resumed = timer.started && updateRoundCheckpoint(state, timer, deviceId, 'released', now);
   if (!timer.started) {
     timer.started = now;
     timer.context = contextForTimer(timer);
@@ -443,6 +449,7 @@ function startTimer(now = Date.now(), paint = true) {
   if (timer.mode === 'focus') startAmbient(state.settings.ambient, state.settings.ambientVolume);
   recordEvent('start', now);
   persist();
+  if (resumed) planCloudSync(0);
   void deliverEvents();
   if (paint) { theme(); paintTimer(); }
 }
@@ -455,8 +462,10 @@ function pauseTimer(now = Date.now()) {
   timer.remaining = remaining(timer, now);
   timer.deadline = 0;
   timer.pausedAt = now;
+  updateRoundCheckpoint(state, timer, deviceId, 'paused', now);
   stopAmbient();
   persist();
+  planCloudSync(0);
   void deliverEvents();
   theme();
   paintTimer();
@@ -466,33 +475,37 @@ function startNewRound() {
   const timer = state.timer;
   if (timer.deadline || !timer.started) return;
   const now = Date.now();
-  const elapsed = timer.total - timer.remaining;
-  if (timer.mode === 'focus' && elapsed > 0 && !state.history.some(item => item.id === timer.id)) {
-    state.history.push({
-      id: timer.id, start: timer.started, end: timer.pausedAt || now,
-      seconds: Math.max(1, Math.round(elapsed / 1000)), ...contextForTimer(timer), complete: false
-    });
-  }
+  const logged = logExtraFocus(state, timer, now, contextForTimer(timer));
+  updateRoundCheckpoint(state, timer, deviceId, 'released', now);
   state.timer = newTimer(timer.mode, state.settings);
   reminderMark = '';
   unlockSound();
   startTimer(now, false);
+  planCloudSync(0);
   render();
+  if (logged) toast('Elapsed focus time recorded in Reports as extra time.');
 }
 
 function setMode(mode, count = state.round) {
   if (!Object.hasOwn(modes, mode)) return;
-  if (state.timer.deadline) pauseTimer();
-  state.round = count;
+  const timer = state.timer;
+  const now = Date.now();
+  if (timer.deadline) pauseTimer(now);
+  const logged = state.timer === timer && logExtraFocus(state, timer, now, contextForTimer(timer));
+  if (state.timer === timer) state.round = count;
+  updateRoundCheckpoint(state, timer, deviceId, 'released', now);
   state.timer = newTimer(mode, state.settings);
   reminderMark = '';
   persist();
+  if (logged) planCloudSync(0);
   render();
+  if (logged) toast('Elapsed focus time recorded in Reports as extra time.');
 }
 
 function completeTimer(end) {
   const timer = state.timer;
   if (!timer.deadline) return;
+  updateRoundCheckpoint(state, timer, deviceId, 'released', end);
   stopAmbient();
   recordEvent('finish', end, timer);
   let completedTask;
@@ -708,6 +721,12 @@ function exportDialog() {
 
 const cloudDialogOpen = () => dialog.open && settingsTab === 'cloud' && Boolean($('#cloud-settings', dialog));
 
+function googleControls(link = false) {
+  if (!native?.googleSignIn) return '';
+  return button('cloud-google', link ? 'Link Google account' : 'Continue with Google', '', 'secondary google-sign-in') +
+    '<button type="button" class="button text-button" data-action="cloud-google-cancel" hidden>Cancel Google sign-in</button>';
+}
+
 function cloudAccessForm(startup = false) {
   if (cloudAccount) {
     return '<p class="modal-note">Open the verification link sent to <strong>' + escape(cloudAccount.email) +
@@ -718,10 +737,11 @@ function cloudAccessForm(startup = false) {
   const fields = labeled('Email address', input('email', '', 'type="email" required autocomplete="username" maxlength="254"')) +
     labeled('Password', input('password', '', 'type="password" autocomplete="current-password" maxlength="4096"'));
   const alternatives = button('cloud-register', 'Create account') + button('cloud-reset', 'Set or reset password');
-  if (!startup) return form('firebase-login-form', fields, 'Sign in', alternatives);
+  if (!startup) return form('firebase-login-form', fields, 'Sign in', alternatives + googleControls());
   return '<form id="firebase-login-form">' + fields +
     '<button class="button primary welcome-submit" type="submit">Sign in</button>' +
     '<div class="welcome-actions">' + alternatives + '</div>' +
+    googleControls() +
     button('cloud-local', 'Continue offline', '', 'text-button welcome-offline') + '</form>';
 }
 
@@ -758,7 +778,7 @@ function cloudSettings() {
     content = '<div class="connect-section"><div class="connect-heading"><h3>Focus account</h3></div>' +
       '<p>' + escape(cloudAccount.email) + '</p><p id="cloud-status" role="status"></p>' +
       '<div class="connect-actions cloud-actions">' + button('cloud-sync', 'Sync now', 'reset') +
-      button('cloud-sign-out', 'Sign out') + '</div></div>' +
+      button('cloud-sign-out', 'Sign out') + googleControls(true) + '</div></div>' +
       (cloudPersistent ? '' : '<p class="modal-note">Focus couldn’t save this sign-in. Sign in again after restarting the app.</p>');
   } else {
     content = cloudAccessForm();
@@ -812,10 +832,20 @@ async function connectCloud(status) {
     }
     useProfile(key);
     cloudModel.attach(owner);
+    if (!state.roundCheckpoint && state.timer.started && !state.timer.deadline) {
+      const pausedAt = state.timer.pausedAt || Date.now();
+      updateRoundCheckpoint(state, state.timer, deviceId, 'paused', pausedAt);
+      cloudModel.capture();
+    }
     if (state.sync.backend !== 'firebase') {
       state.sync.backend = 'firebase';
       state.sync.cursor = '';
       state.sync.lastSuccess = 0;
+    }
+    if (restoreSharedRound(state, deviceId)) {
+      stopAmbient();
+      reminderMark = '';
+      render();
     }
     persist({ capture: false });
     planCloudSync(0);
@@ -840,6 +870,38 @@ async function withCloudAccess(action) {
   cloudAccessPending = true;
   try { await action(); }
   finally { cloudAccessPending = false; }
+}
+
+function updateGoogleControls(pending) {
+  for (const control of document.querySelectorAll('[data-action="cloud-google"]')) control.disabled = pending;
+  for (const control of document.querySelectorAll('[data-action="cloud-google-cancel"]')) control.hidden = !pending;
+}
+
+async function openGoogleSignIn() {
+  const link = Boolean(cloudAccount?.verified);
+  const nativeGoogle = native.googleSignIn;
+  let key;
+  updateGoogleControls(true);
+  try {
+    key = await nativeGoogle.open(firebaseConfig);
+    googleAttempt = key;
+    toast('Complete Google sign-in in your browser, then return to Focus.');
+    while (googleAttempt === key) {
+      const result = await nativeGoogle.take(key);
+      if (googleAttempt !== key || result?.cancelled) return;
+      if (result?.expired) throw new Error('Google sign-in expired. Try again.');
+      if (result?.idToken || result?.accessToken) {
+        await connectCloud(await firebase.signInWithGoogle(result, link));
+        if (link) toast('Google account linked to this Focus profile.');
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }
+  } finally {
+    googleAttempt = undefined;
+    if (key) await nativeGoogle.cancel(key).catch(() => {});
+    updateGoogleControls(false);
+  }
 }
 
 function planCloudSync(delay) {
@@ -878,6 +940,11 @@ async function runCloudSync() {
       persist({ capture: false });
       more = page.more;
     } while (more);
+    if (restoreSharedRound(state, deviceId)) {
+      stopAmbient();
+      reminderMark = '';
+      renderedChange = true;
+    }
     cloudError = '';
     state.sync.lastSuccess = Date.now();
     persist({ capture: false });
@@ -1051,6 +1118,14 @@ const actions = {
   view: changeView,
   settings: () => settingsDialog('timer'),
   'setting-tab': id => settingsDialog(id),
+  'cloud-google': () => withCloudAccess(openGoogleSignIn),
+  'cloud-google-cancel': async () => {
+    const key = googleAttempt;
+    if (!key) return;
+    googleAttempt = undefined;
+    await native.googleSignIn.cancel(key);
+    toast('Google sign-in cancelled.');
+  },
   'cloud-register': () => withCloudAccess(async () => {
     const form = $('#firebase-login-form');
     if (!form.reportValidity()) return;
@@ -1439,5 +1514,6 @@ if (native) {
 }
 setInterval(tick, 250);
 setInterval(() => { if (welcome.hidden) { void deliverEvents(); void syncPending(); } }, 45_000);
-setInterval(() => { if (cloudAccount) void runCloudSync(); }, 45_000);
+setInterval(() => { if (!document.hidden && cloudAccount?.verified) void runCloudSync(); }, 15_000);
+window.addEventListener('focus', () => planCloudSync(250));
 window.addEventListener('online', () => planCloudSync(250));

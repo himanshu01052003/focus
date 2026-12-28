@@ -17,7 +17,10 @@ class FirebaseError extends Error {
       EMAIL_EXISTS: 'This email already has a Focus account. Sign in or set a password.',
       INVALID_EMAIL: 'Enter a valid email address.',
       WEAK_PASSWORD: 'Choose a stronger password.',
-      OPERATION_NOT_ALLOWED: 'Enable Email/Password in Firebase Authentication.',
+      OPERATION_NOT_ALLOWED: 'This sign-in method needs to be enabled in Firebase Authentication.',
+      FEDERATED_USER_ID_ALREADY_LINKED: 'That Google account is already linked to another Focus account.',
+      ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL: 'Sign in with your existing Focus account, then choose Link Google account in Cloud sync settings.',
+      CREDENTIAL_TOO_OLD_LOGIN_AGAIN: 'Sign out and sign in again before linking Google.',
       CONFIGURATION_NOT_FOUND: 'Set up Authentication in the Focus Firebase project.',
       TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many attempts. Try again shortly.',
       USER_DISABLED: 'This Focus account is disabled.'
@@ -138,6 +141,31 @@ export function createFirebaseCloud(config, vault, fetcher = fetch, now = Date.n
     return result;
   }
 
+  async function signInWithGoogle(googleCredential, link = false) {
+    await initialize();
+    const owner = user?.id;
+    if (Boolean(owner) !== link) throw new Error('Return to your Focus account and try Google sign-in again.');
+    const postBody = new URLSearchParams({ providerId: 'google.com' });
+    const { idToken: googleIdToken, accessToken } = googleCredential || {};
+    if (typeof googleIdToken === 'string' && googleIdToken.length <= 8100 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(googleIdToken)) {
+      postBody.set('id_token', googleIdToken);
+    } else if (typeof accessToken === 'string' && /^[\w.-]{16,4096}$/.test(accessToken)) {
+      postBody.set('access_token', accessToken);
+    } else throw new Error('Google returned an invalid credential.');
+    const idToken = owner ? await credential(owner) : undefined;
+    const version = ++revision;
+    const session = await auth('signInWithIdp', {
+      requestUri: 'http://localhost', returnSecureToken: true,
+      postBody: postBody.toString(),
+      ...(idToken ? { idToken } : {})
+    });
+    if (session.needConfirmation || session.errorMessage === 'EMAIL_EXISTS') {
+      throw new Error('This email already has a Focus account. Sign in with email, then choose Link Google in Cloud sync settings.');
+    }
+    if (owner && session.localId !== owner) throw new Error('Google did not link to this Focus account.');
+    return storeSession(session, version);
+  }
+
   async function verifyEmail() {
     await initialize();
     if (!user) throw new Error('Sign in first.');
@@ -220,6 +248,6 @@ export function createFirebaseCloud(config, vault, fetcher = fetch, now = Date.n
     });
   }
 
-  return { status: async () => { await initialize(); return status(); }, signIn, signOut, resetPassword, verifyEmail,
+  return { status: async () => { await initialize(); return status(); }, signIn, signInWithGoogle, signOut, resetPassword, verifyEmail,
     reloadAccount: async () => { await initialize(); if (user) await credential(user.id, true); return status(); }, pull, push };
 }

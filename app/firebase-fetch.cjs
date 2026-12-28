@@ -6,7 +6,7 @@ async function firebaseFetch({ url: target, method, headers, body }) {
   if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash) throw new Error('Invalid Firebase endpoint.');
   const path = url.pathname;
   const auth = url.hostname === 'identitytoolkit.googleapis.com' && method === 'POST' &&
-    /^\/v1\/accounts:(signInWithPassword|signUp|lookup|sendOobCode)$/.test(path);
+    /^\/v1\/accounts:(signInWithPassword|signInWithIdp|signUp|lookup|sendOobCode)$/.test(path);
   const refresh = url.hostname === 'securetoken.googleapis.com' && method === 'POST' && path === '/v1/token';
   const resource = path.startsWith(userPath) ? path.slice(userPath.length) : '';
   const firestore = url.hostname === 'firestore.googleapis.com' && !url.search &&

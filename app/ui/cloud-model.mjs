@@ -1,4 +1,5 @@
 import { defaults, parseDateKey, taskDayKey, uid } from './model.mjs';
+import { acceptRoundCheckpoint, readRoundCheckpoint } from './round-sync.mjs';
 
 const validKey = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/.test(value);
 const text = (value, size) => typeof value === 'string' ? value.slice(0, size) : '';
@@ -96,6 +97,8 @@ function snapshot(state) {
   }
   const order = state.tasks.map(task => task.id).filter(validKey);
   if (order.length) put(record('order', 'queue', order));
+  const checkpoint = readRoundCheckpoint(state.roundCheckpoint);
+  if (checkpoint) put(record('round', 'current', checkpoint));
   return map;
 }
 
@@ -111,6 +114,10 @@ export function readRecord(payload) {
   }
   if (kind === 'order' && key === 'queue' && (data === null || Array.isArray(data))) {
     return record(kind, key, data?.filter(validKey) || []);
+  }
+  if (kind === 'round' && key === 'current') {
+    const checkpoint = readRoundCheckpoint(data);
+    return checkpoint ? record(kind, key, checkpoint) : null;
   }
   if (!Object.hasOwn(groups, kind)) return null;
   if (data === null) return row;
@@ -171,6 +178,10 @@ export function createCloudModel(state) {
       const item = readRecord(payload);
       if (!item || Object.hasOwn(state.sync.pending, recordKey(item))) continue;
       const { kind, key, data } = item;
+      if (kind === 'round') {
+        acceptRoundCheckpoint(state, data);
+        continue;
+      }
       if (kind === 'order') {
         state.sync.order = data;
       } else if (kind === 'setting') {
